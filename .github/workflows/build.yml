@@ -1,0 +1,25 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned IPA
+        run: |
+          mkdir -p Payload/Scanner.app
+          xcrun -sdk iphoneos swiftc -target arm64-apple-ios17.0 -parse-as-library App.swift -o Payload/Scanner.app/Scanner
+          P=Payload/Scanner.app/Info.plist
+          plutil -create xml1 $P
+          for kv in CFBundleExecutable:Scanner CFBundleIdentifier:com.example.myscanner CFBundleName:Scanner CFBundlePackageType:APPL CFBundleShortVersionString:1.0 CFBundleVersion:1 MinimumOSVersion:17.0 DTPlatformName:iphoneos; do
+            plutil -insert ${kv%%:*} -string "${kv#*:}" $P
+          done
+          plutil -insert NSCameraUsageDescription -string "Камера нужна для сканирования" $P
+          plutil -insert LSRequiresIPhoneOS -bool true $P
+          plutil -insert UIDeviceFamily -json '[1]' $P
+          plutil -insert UILaunchScreen -json '{}' $P
+          zip -r Scanner.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scanner
+          path: Scanner.ipa
